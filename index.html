@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disease Detectives: 2x2 Table Calculations</title>
+    <style>
+        :root {
+            --primary: #2b6cb0;
+            --secondary: #4299e1;
+            --accent: #e53e3e;
+            --success: #38a169;
+            --bg-color: #f7fafc;
+            --text-color: #2d3748;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Top Right Score Tracker */
+        #score-board {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: var(--primary);
+            z-index: 1000;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 750px;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-top: 0;
+            margin-bottom: 5px;
+            font-size: 1.8rem;
+        }
+
+        .progress {
+            color: #718096;
+            font-size: 0.95rem;
+            margin-bottom: 30px;
+            font-weight: 500;
+        }
+
+        #question-text {
+            font-size: 1.25rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            font-weight: 500;
+        }
+
+        .options-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        button.option-btn {
+            background: white;
+            border: 2px solid #e2e8f0;
+            color: var(--text-color);
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        button.option-btn:hover:not(:disabled) {
+            border-color: var(--secondary);
+            background-color: #ebf8ff;
+        }
+
+        /* Feedback States */
+        button.option-btn.correct {
+            background-color: #f0fff4 !important;
+            border-color: var(--success) !important;
+            color: #22543d !important;
+        }
+
+        button.option-btn.wrong {
+            background-color: #fff5f5 !important;
+            border-color: var(--accent) !important;
+            color: #742a2a !important;
+        }
+
+        button.option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* Explanation Area */
+        #feedback-area {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+            line-height: 1.5;
+            font-size: 1.05rem;
+        }
+
+        #feedback-area.show-correct {
+            display: block;
+            background-color: #f0fff4;
+            border-left: 5px solid var(--success);
+            color: #22543d;
+        }
+
+        #feedback-area.show-wrong {
+            display: block;
+            background-color: #fff5f5;
+            border-left: 5px solid var(--accent);
+            color: #742a2a;
+        }
+
+        .feedback-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+
+        /* Controls */
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #next-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: none;
+        }
+
+        #next-btn:hover {
+            background: #2a4365;
+        }
+
+        #end-btn {
+            background: transparent;
+            border: none;
+            color: #a0aec0;
+            text-decoration: underline;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+
+        #end-btn:hover {
+            color: var(--text-color);
+        }
+
+        /* Results Screen */
+        .hidden {
+            display: none !important;
+        }
+
+        .result-score {
+            font-size: 4rem;
+            color: var(--primary);
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        #restart-btn {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Score: <span id="current-score">0</span> / 20</div>
+
+    <div class="container" id="quiz-container">
+        <h1>Disease Detectives</h1>
+        <div class="progress" id="progress-text">Question 1 of 20</div>
+        
+        <div id="question-text">Loading question...</div>
+        
+        <div id="options-container" class="options-grid">
+            </div>
+
+        <div id="feedback-area">
+            <div class="feedback-title" id="feedback-title"></div>
+            <div id="feedback-text"></div>
+        </div>
+
+        <div class="controls">
+            <button id="end-btn" onclick="endTest()">Stop Test & View Score</button>
+            <button id="next-btn" onclick="loadNextQuestion()">Next Question &rarr;</button>
+        </div>
+    </div>
+
+    <div class="container hidden" id="result-container" style="text-align: center;">
+        <h1>Test Complete</h1>
+        <p style="font-size: 1.2rem; color: #4a5568;">Here is your final score:</p>
+        <div class="result-score" id="final-score-display">0 / 20</div>
+        <div id="final-message" style="font-size: 1.1rem; margin-bottom: 30px;"></div>
+        <button id="restart-btn" onclick="location.reload()">Restart Quiz</button>
+    </div>
+
+<script>
+    const quizData = [
+        {
+            q: "Dr. Aarav tests 200 people for 'Chronic Yawning Disease'. 85 people have the disease and test positive, while 15 have the disease but test negative. Meanwhile, 90 healthy people test negative, and 10 healthy people test positive. What is the sensitivity of the test?",
+            options: ["15%", "85%", "90%", "89%"],
+            a: 1,
+            exp: "Sensitivity = True Positives / (True Positives + False Negatives). Look only at the 100 sick people. 85 / (85 + 15) = 85 / 100 = 85%."
+        },
+        {
+            q: "Dr. Grace uses the Jiggle-O-Meter for 'Spontaneous Salsa Syndrome'. Out of 250 patients tested, she finds 40 True Positives, 10 False Negatives, 190 True Negatives, and 10 False Positives. What is the specificity?",
+            options: ["80%", "90%", "95%", "100%"],
+            a: 2,
+            exp: "Specificity = True Negatives / (True Negatives + False Positives). Focus entirely on the 200 healthy patients. 190 / (190 + 10) = 190 / 200 = 95%."
+        },
+        {
+            q: "During the 'Garlic Breathitis' epidemic, Dr. Aarav tests 300 people. He identifies 70 sick people who test positive and 30 sick people who test negative. He also notes 170 healthy people test negative, but 30 healthy people test positive. What is the Positive Predictive Value (PPV)?",
+            options: ["30%", "70%", "85%", "100%"],
+            a: 1,
+            exp: "PPV = True Positives / Total Positive Results. Add the true positives (70) and false positives (30) to get 100 total positive tests. 70 / 100 = 70%."
+        },
+        {
+            q: "Dr. Grace scans 300 people for 'Blink-182 Disease'. She logs 48 True Positives and 2 False Negatives. She also records 198 True Negatives and 52 False Positives. What is the Negative Predictive Value (NPV)?",
+            options: ["48%", "79%", "96%", "99%"],
+            a: 3,
+            exp: "NPV = True Negatives / Total Negative Results. Add the true negatives (198) and false negatives (2) to get 200 total negative tests. 198 / 200 = 99%."
+        },
+        {
+            q: "An outbreak of 'Exploding Hair Virus' occurs. Dr. Aarav tests 200 people. 50 sick patients test positive, 50 sick patients test negative. 90 healthy patients test negative, and 10 healthy patients test positive. What is the sensitivity?",
+            options: ["50%", "83%", "90%", "64%"],
+            a: 0,
+            exp: "Sensitivity = TP / (TP + FN). Look at the 100 sick patients. 50 / (50 + 50) = 50 / 100 = 50%."
+        },
+        {
+            q: "To detect 'Perpetual Hiccups', Dr. Grace tests 500 people. She finds 80 True Positives, 20 False Negatives, 300 True Negatives, and 100 False Positives. What is the specificity?",
+            options: ["25%", "44%", "75%", "80%"],
+            a: 2,
+            exp: "Specificity = TN / (TN + FP). Focus on the 400 healthy patients. 300 / (300 + 100) = 300 / 400 = 75%."
+        },
+        {
+            q: "Testing for 'Sudden British Accent Syndrome', Dr. Aarav screens 500 people. He discovers 80 True Positives and 20 False Negatives. Among the healthy, he finds 380 True Negatives and 20 False Positives. What is the PPV?",
+            options: ["80%", "95%", "50%", "100%"],
+            a: 0,
+            exp: "PPV = TP / (TP + FP). Add the true positives (80) and false positives (20) to get 100 positive tests. 80 / 100 = 80%."
+        },
+        {
+            q: "Dr. Grace tests 200 patients for 'Extreme Laziness Disorder'. 80 sick people test positive, and 10 sick people test negative. 90 healthy people test negative, and 20 healthy people test positive. What is the NPV?",
+            options: ["80%", "88%", "90%", "82%"],
+            a: 2,
+            exp: "NPV = TN / (TN + FN). Add true negatives (90) and false negatives (10) to get 100 negative tests. 90 / 100 = 90%."
+        },
+        {
+            q: "For 'Glitter Lung', Dr. Aarav tests 1,000 miners. The results show 180 True Positives, 20 False Negatives, 700 True Negatives, and 100 False Positives. What is the sensitivity?",
+            options: ["64%", "87.5%", "90%", "97%"],
+            a: 2,
+            exp: "Sensitivity = TP / (TP + FN). Look only at the 200 miners who actually have the disease. 180 / (180 + 20) = 180 / 200 = 90%."
+        },
+        {
+            q: "Dr. Grace visits a hospital ward testing for 'Zombie Walk Syndrome'. Out of 1,000 patients, there are 850 True Positives, 50 False Negatives, 90 True Negatives, and 10 False Positives. What is the specificity?",
+            options: ["64%", "90%", "94%", "99%"],
+            a: 1,
+            exp: "Specificity = TN / (TN + FP). Look only at the 100 healthy patients. 90 / (90 + 10) = 90 / 100 = 90%."
+        },
+        {
+            q: "Dr. Aarav tests 1,000 kids for 'Giggle Fever'. He records 90 True Positives, 10 False Negatives, 890 True Negatives, and 10 False Positives. What is the PPV?",
+            options: ["50%", "90%", "98%", "99%"],
+            a: 1,
+            exp: "PPV = TP / (TP + FP). Out of 100 total positive test results, 90 are true positives. 90 / 100 = 90%."
+        },
+        {
+            q: "Screening 1,290 people for 'Lava Bones', Dr. Grace logs 190 True Positives, 10 False Negatives, 990 True Negatives, and 100 False Positives. What is the NPV?",
+            options: ["65%", "91%", "95%", "99%"],
+            a: 3,
+            exp: "NPV = TN / (TN + FN). Out of 1000 total negative test results, 990 are correctly negative. 990 / 1000 = 99%."
+        },
+        {
+            q: "Dr. Aarav evaluates the 'Tear-Tracker' for 'Diamond Tears'. Out of 400 people, 100 sick people test positive, and 0 sick people test negative. 250 healthy people test negative, and 50 healthy people test positive. What is the sensitivity?",
+            options: ["66%", "83%", "100%", "150%"],
+            a: 2,
+            exp: "Sensitivity = TP / (TP + FN). The test found all 100 sick people without missing any (0 False Negatives). 100 / 100 = 100%."
+        },
+        {
+            q: "Dr. Grace checks 600 dancers for 'Disco Fever'. The test yields 150 True Positives, 50 False Negatives, 400 True Negatives, and 0 False Positives. What is the specificity?",
+            options: ["75%", "88%", "100%", "Cannot be determined"],
+            a: 2,
+            exp: "Specificity = TN / (TN + FP). The test correctly cleared all 400 healthy dancers with 0 False Positives. 400 / 400 = 100%."
+        },
+        {
+            q: "Testing 500 teenagers for 'Grumpiness Disease', Dr. Aarav logs 60 True Positives and 40 False Negatives. He also logs 340 True Negatives and 60 False Positives. What is the PPV?",
+            options: ["50%", "60%", "85%", "89%"],
+            a: 0,
+            exp: "PPV = TP / (TP + FP). Out of 120 total positive tests, only 60 were actually sick. 60 / 120 = 50%."
+        },
+        {
+            q: "Dr. Grace tests 1,000 pianists for 'Jazz Hands Virus'. There are 92 True Positives, 8 False Negatives, 792 True Negatives, and 108 False Positives. What is the NPV?",
+            options: ["46%", "88%", "92%", "99%"],
+            a: 3,
+            exp: "NPV = TN / (TN + FN). Out of 800 total negative results, 792 were correctly negative. 792 / 800 = 99%."
+        },
+        {
+            q: "In an outbreak of 'Neon Sneeze', Dr. Aarav tests 600 people. He identifies 90 sick people who test positive, and 10 sick people who test negative. He also logs 450 healthy people testing negative, and 50 healthy people testing positive. What is the sensitivity?",
+            options: ["64%", "90%", "97%", "100%"],
+            a: 1,
+            exp: "Sensitivity = TP / (TP + FN). Look at the 100 people who actually have Neon Sneeze. 90 / (90 + 10) = 90 / 100 = 90%."
+        },
+        {
+            q: "Dr. Grace evaluates the Bop-It Test. Out of 500 people, she counts 100 True Positives, 0 False Negatives, 320 True Negatives, and 80 False Positives. What is the specificity?",
+            options: ["55%", "80%", "100%", "0%"],
+            a: 1,
+            exp: "Specificity = TN / (TN + FP). Look at the 400 healthy people. 320 / (320 + 80) = 320 / 400 = 80%."
+        },
+        {
+            q: "Testing 1,000 subjects for 'Narcoleptic Noodle Syndrome', Dr. Aarav finds 50 True Positives, 50 False Negatives, 850 True Negatives, and 50 False Positives. What is the PPV?",
+            options: ["50%", "94%", "95%", "100%"],
+            a: 0,
+            exp: "PPV = TP / (TP + FP). There are 100 total positive tests. 50 of them are true positives. 50 / 100 = 50%."
+        },
+        {
+            q: "Dr. Grace screens 300 students for 'Math-Phobia'. She observes 80 sick students testing positive and 20 sick students testing negative. She also finds 180 healthy students testing negative, and 20 healthy students testing positive. What is the NPV?",
+            options: ["80%", "90%", "95%", "100%"],
+            a: 1,
+            exp: "NPV = TN / (TN + FN). Out of 200 total negative test results, 180 are correctly negative. 180 / 200 = 90%."
+        }
+    ];
+
+    // Variables for State
+    let shuffledQuestions = [];
+    let currentQIndex = 0;
+    let score = 0;
+    let maxQuestions = quizData.length;
+
+    // DOM Elements
+    const quizContainer = document.getElementById('quiz-container');
+    const resultContainer = document.getElementById('result-container');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const progressText = document.getElementById('progress-text');
+    const currentScoreDisplay = document.getElementById('current-score');
+    
+    const feedbackArea = document.getElementById('feedback-area');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackText = document.getElementById('feedback-text');
+    const nextBtn = document.getElementById('next-btn');
+
+    // Shuffle Function (Fisher-Yates)
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Initialize Quiz
+    function initQuiz() {
+        shuffledQuestions = shuffleArray(quizData);
+        currentQIndex = 0;
+        score = 0;
+        renderQuestion();
+    }
+
+    // Render a Question
+    function renderQuestion() {
+        // Hide feedback and next button
+        feedbackArea.className = '';
+        nextBtn.style.display = 'none';
+        optionsContainer.innerHTML = '';
+
+        // Check if finished
+        if (currentQIndex >= maxQuestions) {
+            endTest();
+            return;
+        }
+
+        const qData = shuffledQuestions[currentQIndex];
+        
+        progressText.innerText = `Question ${currentQIndex + 1} of ${maxQuestions}`;
+        questionText.innerText = qData.q;
+
+        // Render Options
+        qData.options.forEach((optText, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = optText;
+            btn.onclick = () => selectAnswer(i, btn);
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    // Handle Selection
+    function selectAnswer(selectedIndex, btnElement) {
+        const qData = shuffledQuestions[currentQIndex];
+        const correctIndex = qData.a;
+        const isCorrect = (selectedIndex === correctIndex);
+
+        // Disable all buttons
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach((btn, i) => {
+            btn.disabled = true;
+            // Highlight the correct answer no matter what
+            if (i === correctIndex) {
+                btn.classList.add('correct');
+            }
+        });
+
+        // Handle Score and Feedback UI
+        if (isCorrect) {
+            score++;
+            currentScoreDisplay.innerText = score;
+            feedbackTitle.innerText = "Correct!";
+            feedbackArea.className = "show-correct";
+        } else {
+            btnElement.classList.add('wrong');
+            feedbackTitle.innerText = "Incorrect.";
+            feedbackArea.className = "show-wrong";
+        }
+
+        feedbackText.innerText = qData.exp;
+        nextBtn.style.display = 'block'; // Show next button
+    }
+
+    // Next Question
+    function loadNextQuestion() {
+        currentQIndex++;
+        renderQuestion();
+    }
+
+    // Early Exit or Finish
+    function endTest() {
+        quizContainer.classList.add('hidden');
+        document.getElementById('score-board').classList.add('hidden');
+        resultContainer.classList.remove('hidden');
+
+        document.getElementById('final-score-display').innerText = `${score} / ${currentQIndex}`;
+        
+        let percentage = currentQIndex === 0 ? 0 : Math.round((score / currentQIndex) * 100);
+        
+        let msg = "";
+        if (percentage >= 90) msg = "Fantastic job! You've really mastered these 2x2 calculations.";
+        else if (percentage >= 70) msg = "Solid effort. Keep reviewing those PPV and NPV denominators!";
+        else msg = "Good practice! These formulas can be tricky, so keep working at it.";
+
+        document.getElementById('final-message').innerText = `${msg} (${percentage}%)`;
+    }
+
+    // Start on load
+    window.onload = initQuiz;
+</script>
+
+</body>
+</html>
